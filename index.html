@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>byds system • License Manager</title>
+  <link href="https://googleapis.com" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #09090b; --surface: #121216; --surface-2: #1a1a20; --border: #27272f;
+      --text: #f4f4f6; --muted: #8e8e9a; --accent: #5865f2; --green: #22c55e; --yellow: #eab308; --red: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: 'Inter', sans-serif; }
+    body {
+      margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+      background-image: radial-gradient(circle at 50% 0%, rgba(88, 101, 242, 0.14), transparent 55%);
+      display: flex; justify-content: center; padding: 28px 16px;
+    }
+    .container { width: 100%; max-width: 720px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+      padding: 28px; box-shadow: 0 25px 60px rgba(0,0,0,0.65);
+    }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+    .title { font-size: 22px; font-weight: 800; display: flex; align-items: center; gap: 10px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px var(--green); }
+    .tabs { display: flex; gap: 8px; border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 20px; flex-wrap: wrap; }
+    .tab {
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
+      padding: 9px 16px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer; transition: 0.2s;
+    }
+    .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .section-label { font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--muted); margin: 16px 0 8px; display: block; }
+    input {
+      width: 100%; padding: 11px 14px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font-size: 13px; outline: none;
+    }
+    .plans-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .plan-card {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px; cursor: pointer; transition: 0.2s;
+    }
+    .plan-card.active { border-color: var(--accent); background: rgba(88,101,242,0.12); }
+    .plan-name { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+    .plan-desc { font-size: 11px; color: var(--muted); }
+    .durations { display: flex; flex-wrap: wrap; gap: 8px; }
+    .dur-pill {
+      flex: 1; min-width: 85px; text-align: center; padding: 10px 8px; background: var(--surface-2);
+      border: 1px solid var(--border); border-radius: 10px; font-size: 12px; font-weight: 600; cursor: pointer; color: var(--muted);
+    }
+    .dur-pill.active { background: var(--text); color: #09090b; font-weight: 700; }
+    .btn-primary {
+      width: 100%; margin-top: 20px; padding: 13px; border: none; border-radius: 12px;
+      background: var(--accent); color: #fff; font-weight: 700; font-size: 14px; cursor: pointer;
+    }
+    .key-item {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+    }
+    .key-code { font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--green); font-weight: 700; }
+    .meta { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .actions { display: flex; gap: 6px; }
+    .btn-sm {
+      padding: 7px 11px; border-radius: 8px; border: 1px solid var(--border); background: #23232b;
+      color: var(--text); font-size: 11px; font-weight: 600; cursor: pointer;
+    }
+    .btn-pause { border-color: rgba(234,179,8,0.4); color: var(--yellow); }
+    .btn-resume { border-color: rgba(34,197,94,0.4); color: var(--green); }
+    .btn-del { border-color: rgba(239,68,68,0.4); color: var(--red); }
+    .badge-status { font-size: 10px; padding: 2px 8px; border-radius: 99px; font-weight: 700; margin-left: 6px; }
+    .st-disp { background: rgba(34,197,94,0.15); color: var(--green); }
+    .st-uso { background: rgba(88,101,242,0.18); color: #8ea1e1; }
+    .st-pausa { background: rgba(234,179,8,0.18); color: var(--yellow); }
+    .hidden { display: none; }
+    @media (max-width: 560px) { .plans-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <div class="header">
+        <div class="title"><span class="dot"></span> byds system • Licenças</div>
+        <button class="btn-sm" onclick="sincronizarNuvem()">Atualizar Lista</button>
+      </div>
+
+      <div class="tabs">
+        <button class="tab active" onclick="mudarAba('gerar', this)">Gerar Key</button>
+        <button class="tab" onclick="mudarAba('disponiveis', this)">Disponíveis (<span id="cntDisp">0</span>)</button>
+        <button class="tab" onclick="mudarAba('usadas', this)">Em Uso / Pausadas (<span id="cntUso">0</span>)</button>
+        <button class="tab" onclick="mudarAba('config', this)">Conexão GitHub</button>
+      </div>
+
+      <!-- ABA 1: GERAR KEY -->
+      <div id="aba-gerar">
+        <label class="section-label">1. Escolha o Plano</label>
+        <div class="plans-grid">
+          <div class="plan-card" data-plano="START" onclick="selPlano(this)">
+            <div class="plan-name">Plano 1 • Starter</div>
+            <div class="plan-desc">Loja, vendas e logs. Sem alterar foto/banner/bio do bot.</div>
+          </div>
+          <div class="plan-card active" data-plano="PRO" onclick="selPlano(this)">
+            <div class="plan-name">Plano 2 • Pro</div>
+            <div class="plan-desc">Tudo liberado, incluindo foto, banner e bio do bot.</div>
+          </div>
+          <div class="plan-card" data-plano="BETA" onclick="selPlano(this)">
+            <div class="plan-name">Plano 3 • Enterprise</div>
+            <div class="plan-desc">Tudo do Pro + Acesso antecipado a novidades.</div>
+          </div>
+        </div>
+
+        <label class="section-label">2. Duração da Key</label>
+        <div class="durations">
+          <div class="dur-pill" data-dur="1D" data-seg="86400" onclick="selDur(this)">1 Dia</div>
+          <div class="dur-pill" data-dur="7D" data-seg="604800" onclick="selDur(this)">1 Semana</div>
+          <div class="dur-pill active" data-dur="30D" data-seg="2592000" onclick="selDur(this)">1 Mês</div>
+          <div class="dur-pill" data-dur="180D" data-seg="15552000" onclick="selDur(this)">6 Meses</div>
+          <div class="dur-pill" data-dur="365D" data-seg="31536000" onclick="selDur(this)">1 Ano</div>
+        </div>
+
+        <button class="btn-primary" onclick="criarESalvarKey()">Gerar e Registrar Key</button>
+
+        <div id="boxNovaKey" class="key-item hidden" style="margin-top:18px; border-color:var(--green);">
+          <div>
+            <div style="font-size:11px; color:var(--muted);">KEY GERADA E SALVA NA NUVEM:</div>
+            <div class="key-code" id="novaKeyTxt"></div>
+          </div>
+          <button class="btn-sm" onclick="copiar(document.getElementById('novaKeyTxt').innerText, this)">Copiar Key</button>
+        </div>
+      </div>
+
+      <!-- ABA 2: DISPONÍVEIS -->
+      <div id="aba-disponiveis" class="hidden">
+        <div id="listaDisponiveis"></div>
+      </div>
+
+      <!-- ABA 3: EM USO / PAUSADAS -->
+      <div id="aba-usadas" class="hidden">
+        <div id="listaUsadas"></div>
+      </div>
+
+      <!-- ABA 4: CONFIGURAÇÃO GITHUB -->
+      <div id="aba-config" class="hidden">
+        <label class="section-label">GitHub Personal Token (permissão gist)</label>
+        <input type="password" id="ghToken" placeholder="ghp_..." />
+        <label class="section-label">ID do Gist (deixe vazio na 1ª vez para criar automático)</label>
+        <input type="text" id="gistId" placeholder="Será preenchido automaticamente ao salvar..." />
+        <button class="btn-primary" onclick="salvarConfig()">Salvar e Conectar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let planoAtual = 'PRO', durAtual = '30D', segAtual = 2592000;
+    let dbKeys = {};
+
+    document.getElementById('ghToken').value = localStorage.getItem('byds_gh_token') || '';
+    document.getElementById('gistId').value = localStorage.getItem('byds_gist_id') || '';
+
+    function mudarAba(nome, btn) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      btn.classList.add('active');
+      ['gerar', 'disponiveis', 'usadas', 'config'].forEach(id => {
+        document.getElementById('aba-' + id).classList.toggle('hidden', id !== nome);
+      });
+      if (nome === 'disponiveis' || nome === 'usadas') sincronizarNuvem();
+    }
+
+    function selPlano(el) {
+      document.querySelectorAll('.plan-card').forEach(c => c.classList.remove('active'));
+      el.classList.add('active'); planoAtual = el.dataset.plano;
+    }
+
+    function selDur(el) {
+      document.querySelectorAll('.dur-pill').forEach(c => c.classList.remove('active'));
+      el.classList.add('active'); durAtual = el.dataset.dur; segAtual = parseInt(el.dataset.seg);
+    }
+
+    async function salvarConfig() {
+      const token = document.getElementById('ghToken').value.trim();
+      let gistId = document.getElementById('gistId').value.trim();
+      if (!token) return alert('Cole seu token do GitHub!');
+      localStorage.setItem('byds_gh_token', token);
+
+      if (!gistId) {
+        const res = await fetch('https://github.com', {
+          method: 'POST',
+          headers: { 'Authorization': `token ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            description: 'byds system - Banco de Keys',
+            public: false,
+            files: { 'byds_keys.json': { content: JSON.stringify({}, null, 2) } }
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) return alert('Erro ao criar Gist: ' + (data.message || res.status));
+        gistId = data.id;
+        document.getElementById('gistId').value = gistId;
+      }
+      localStorage.setItem('byds_gist_id', gistId);
+      alert('Conectado! Copie este Gist ID para colocar no seu main.py:\n' + gistId);
+      sincronizarNuvem();
+    }
+
+    function getApiGistUrl(gistId = '') {
+      const base = 'https://' + 'api.' + 'github' + '.com/gists';
+      return gistId ? `${base}/${gistId}` : base;
+    }
+
+    async function sincronizarNuvem() {
+      const token = localStorage.getItem('byds_gh_token');
+      const gistId = localStorage.getItem('byds_gist_id');
+      if (!token || !gistId) return;
+      const res = await fetch(getApiGistUrl(gistId), {
+        headers: { 'Authorization': `token ${token}` }
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      dbKeys = JSON.parse(data.files['byds_keys.json'].content || '{}');
+      renderListas();
+    }
+
+    async function salvarNuvem() {
+      const token = localStorage.getItem('byds_gh_token');
+      const gistId = localStorage.getItem('byds_gist_id');
+      await fetch(getApiGistUrl(gistId), {
+        method: 'PATCH',
+        headers: { 'Authorization': `token ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ files: { 'byds_keys.json': { content: JSON.stringify(dbKeys, null, 2) } } })
+      });
+      renderListas();
+    }
+
+    async function criarESalvarKey() {
+      const token = localStorage.getItem('byds_gh_token');
+      const gistId = localStorage.getItem('byds_gist_id');
+      if (!token || !gistId) return alert('Configure seu Token e Gist na aba "Conexão GitHub" primeiro!');
+
+      await sincronizarNuvem();
+      const rand = Array.from(crypto.getRandomValues(new Uint8Array(5))).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+      const key = `BYDS-${planoAtual}-${durAtual}-${rand}`;
+
+      dbKeys[key] = {
+        plano: planoAtual,
+        duracao_label: durAtual,
+        duracao_seg: segAtual,
+        status: 'disponivel',
+        criada_em: new Date().toLocaleString('pt-BR'),
+        guild_id: null,
+        guild_name: null,
+        usada_por: null,
+        expira_em: null
+      };
+
+      await salvarNuvem();
+      document.getElementById('novaKeyTxt').innerText = key;
+      document.getElementById('boxNovaKey').classList.remove('hidden');
+    }
+
+    async function alternarPausa(key) {
+      await sincronizarNuvem();
+      if (!dbKeys[key]) return;
+      dbKeys[key].status = dbKeys[key].status === 'pausada' ? 'usada' : 'pausada';
+      await salvarNuvem();
+    }
+
+    async function excluirKey(key) {
+      if (!confirm('Remover esta key permanentemente?')) return;
+      await sincronizarNuvem();
+      delete dbKeys[key];
+      await salvarNuvem();
+    }
+
+    function copiar(txt, btn) {
+      navigator.clipboard.writeText(txt);
+      const old = btn.innerText;
+      btn.innerText = 'Copiado!';
+      setTimeout(() => btn.innerText = old, 1500);
+    }
+
+    function renderListas() {
+      const disp = [], usadas = [];
+      for (const [k, info] of Object.entries(dbKeys)) {
+        if (info.status === 'disponivel') disp.push([k, info]);
+        else usadas.push([k, info]);
+      }
+      document.getElementById('cntDisp').innerText = disp.length;
+      document.getElementById('cntUso').innerText = usadas.length;
+
+      document.getElementById('listaDisponiveis').innerHTML = disp.length ? disp.map(([k, i]) => `
+        <div class="key-item">
+          <div>
+            <div class="key-code">${k} <span class="badge-status st-disp">DISPONÍVEL</span></div>
+            <div class="meta">Plano ${i.plano} • Duração: ${i.duracao_label} • Gerada em ${i.criada_em}</div>
+          </div>
+          <div class="actions">
+            <button class="btn-sm" onclick="copiar('${k}', this)">Copiar</button>
+            <button class="btn-sm btn-del" onclick="excluirKey('${k}')">Excluir</button>
+          </div>
+        </div>
+      `).join('') : 'Nenhuma key disponível no momento.';
+
+      document.getElementById('listaUsadas').innerHTML = usadas.length ? usadas.map(([k, i]) => {
+        const pausada = i.status === 'pausada';
+        const expTxt = i.expira_em ? new Date(i.expira_em * 1000).toLocaleString('pt-BR') : '-';
+        return `
+          <div class="key-item">
+            <div>
+              <div class="key-code" style="color:${pausada ? 'var(--yellow)' : '#8ea1e1'}">${k}
+                <span class="badge-status ${pausada ? 'st-pausa' : 'st-uso'}">${pausada ? 'PAUSADA' : 'ATIVA'}</span>
+              </div>
+              <div class="meta">Servidor: <b>${i.guild_name || i.guild_id}</b> • Plano ${i.plano} • Expira: ${expTxt}</div>
+            </div>
+            <div class="actions">
+              <button class="btn-sm ${pausada ? 'btn-resume' : 'btn-pause'}" onclick="alternarPausa('${k}')">${pausada ? 'Reativar' : 'Pausar'}</button>
+              <button class="btn-sm btn-del" onclick="excluirKey('${k}')">Revogar</button>
+            </div>
+          </div>
+        `;
+      }).join('') : 'Nenhuma key ativada ainda.';
+    }
+
+    sincronizarNuvem();
+  </script>
+</body>
+</html>
